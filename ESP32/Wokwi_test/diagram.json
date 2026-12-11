@@ -5,13 +5,22 @@
   "parts": [
     { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": -76.8, "left": 43.24, "attrs": {} },
     {
+      "type": "board-epaper-2in9",
+      "id": "epd1",
+      "top": 200,
+      "left": 200,
+      "rotate": 90,
+      "attrs": {}
+    }
+    ],
+    "ignore" : {
+      "parts" :{
       "type": "wokwi-lcd1602",
       "id": "lcd1",
       "top": -70.4,
       "left": 188,
       "attrs": { "pins": "i2c" }
-    }
-  ],
+    },
   "connections": [
     [ "esp:TX", "$serialMonitor:RX", "", [] ],
     [ "esp:RX", "$serialMonitor:TX", "", [] ],
@@ -19,6 +28,43 @@
     [ "lcd1:GND", "esp:GND.2", "black", [ "h-16.67", "v162.78" ] ],
     [ "lcd1:VCC", "esp:3V3", "red", [ "h-9.6", "v-57.5", "h-134.55" ] ],
     [ "lcd1:SCL", "esp:22", "purple", [ "h-19.2", "v-18.9" ] ]
+  ],
+  "connections_2": [
+    [ "pico:GP0", "$serialMonitor:RX", "", [] ],
+    [ "pico:GP1", "$serialMonitor:TX", "", [] ],
+    [ "pico:GND.5", "epd1:GND", "black", [ "h0" ] ],
+    [ "epd1:VCC", "pico:3V3", "red", [ "v0" ] ],
+    [ "epd1:DIN", "pico:GP19", "magenta", [ "v0" ] ],
+    [ "epd1:CLK", "pico:GP18", "green", [ "v0" ] ],
+    [ "epd1:CS", "pico:GP17", "cyan", [ "v0" ] ],
+    [ "epd1:DC", "pico:GP20", "yellow", [ "v0" ] ],
+    [ "epd1:RST", "pico:GP21", "orange", [ "v0" ] ],
+    [ "epd1:BUSY", "pico:GP22", "blue", [ "v0" ] ]
+  ],
+"connections_3": [
+    [ "pico:GP0", "$serialMonitor:RX", "", [] ],
+    [ "pico:GP1", "$serialMonitor:TX", "", [] ],
+    [ "pico:GND.5", "epd1:GND", "black", [ "h0" ] ],
+    [ "epd1:VCC", "pico:3V3", "red", [ "v0" ] ],
+    [ "epd1:DIN", "pico:GP19", "magenta", [ "v0" ] ],
+    [ "epd1:CLK", "pico:GP18", "green", [ "v0" ] ],
+    [ "epd1:CS", "pico:GP17", "cyan", [ "v0" ] ],
+    [ "epd1:DC", "pico:GP20", "yellow", [ "v0" ] ],
+    [ "epd1:RST", "pico:GP21", "orange", [ "v0" ] ],
+    [ "epd1:BUSY", "pico:GP22", "blue", [ "v0" ] ]
+  ]
+  },
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "esp:GND.2", "epd1:GND", "black", [ "h0" ] ],
+    [ "epd1:VCC", "esp:3V3", "red", [ "v0" ] ],
+    [ "epd1:DIN", "esp:23", "magenta", [ "v0" ] ],
+    [ "epd1:CLK", "esp:18", "green", [ "v0" ] ],
+    [ "epd1:CS", "esp:5", "cyan", [ "v0" ] ],
+    [ "epd1:DC", "esp:17", "yellow", [ "v0" ] ],
+    [ "epd1:RST", "esp:16", "orange", [ "v0" ] ],
+    [ "epd1:BUSY", "esp:4", "blue", [ "v0" ] ]
   ],
   "dependencies": {}
 }
