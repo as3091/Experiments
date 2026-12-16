@@ -1,5 +1,6 @@
 #include <stdio.h>
-#include "pico/stdlib.h"
+// #include "pico/stdlib.h"
+#include <Arduino.h>
 #include "EPD_Test.h"
 #include "EPD_2in9_V2.h"
 
