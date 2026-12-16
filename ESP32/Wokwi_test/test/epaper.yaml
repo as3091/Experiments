@@ -1,0 +1,10 @@
+name: Show text and icon on the 2.9 inch e-paper
+version: 1
+author: wokwi-test
+
+steps:
+  - wait-serial: "epaper: frame ready"
+  - delay: 500ms
+  - take-screenshot:
+      part-id: epd1
+      save-to: screenshots/epaper.png

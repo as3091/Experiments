@@ -1,86 +1,141 @@
 #include <Arduino.h>
-/*
-// #include <WiFi.h>  // For WiFi functionality
-// #include "wifi_helper.h"  // For WiFi setup and scanning
-// #include "button_check_led_state_blink_helper.h"  // For button and LED handling
-// #include <WebSocketsClient.h>  // From links2004/WebSockets
-// #include <ArduinoJson.h>      // For JSON
-
-// GxEPD2_HelloWorld.ino by Jean-Marc Zingg
-//
-// Display Library example for SPI e-paper panels from Dalian Good Display and boards from Waveshare.
-// Requires HW SPI and Adafruit_GFX. Caution: the e-paper panels require 3.3V supply AND data lines!
-//
-// Display Library based on Demo Example from Good Display: https://www.good-display.com/companyfile/32/
-//
-// Author: Jean-Marc Zingg
-//
-// Version: see library.properties
-//
-// Library: https://github.com/ZinggJM/GxEPD2
-
-// Supporting Arduino Forum Topics (closed, read only):
-// Good Display ePaper for Arduino: https://forum.arduino.cc/t/good-display-epaper-for-arduino/419657
-// Waveshare e-paper displays with SPI: https://forum.arduino.cc/t/waveshare-e-paper-displays-with-spi/467865
-//
-// Add new topics in https://forum.arduino.cc/c/using-arduino/displays/23 for new questions and issues
-
-// see GxEPD2_wiring_examples.h for wiring suggestions and examples
-// if you use a different wiring, you need to adapt the constructor parameters!
-
-// uncomment next line to use class GFX of library GFX_Root instead of Adafruit_GFX
-//#include <GFX.h>
-*/
-// #include <GFX.h>
-
-#include <GxEPD2_BW.h>
-#include <GxEPD2_3C.h>
-#include <GxEPD2_4C.h>
-#include <GxEPD2_7C.h>
+#include <SPI.h>
+#include <Adafruit_GFX.h>
 #include <Fonts/FreeMonoBold9pt7b.h>
 
-// select the display class and display driver class in the following file (new style):
-#include "GxEPD2_display_selection_new_style.h"
+// Wokwi board-epaper-2in9 (Waveshare 2.9" V2, SSD1680).
+// The simulator clocks one byte per CS pulse. GxEPD2 holds CS low for a
+// whole buffer, so only the first byte was stored and the panel stayed white.
+static const int EPD_CS = 5;
+static const int EPD_DC = 17;
+static const int EPD_RST = 16;
+static const int EPD_BUSY = 4;
+static const int EPD_SCK = 18;
+static const int EPD_MOSI = 23;
 
-// or select the display constructor line in one of the following files (old style):
-#include "GxEPD2_display_selection.h"
-#include "GxEPD2_display_selection_added.h"
+static const int EPD_W = 128;
+static const int EPD_H = 296;
 
-// alternately you can copy the constructor from GxEPD2_display_selection.h or GxEPD2_display_selection_added.h to here
-// e.g. for Wemos D1 mini:
-//GxEPD2_BW<GxEPD2_154_D67, GxEPD2_154_D67::HEIGHT> display(GxEPD2_154_D67(/*CS=D8*/ SS, /*DC=D3*/ 0, /*RST=D4*/ 2, /*BUSY=D2*/ 4)); // GDEH0154D67
+// 32x32, MSB first. Foreground bits are drawn black.
+static const uint8_t kIcon[] PROGMEM = {
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x7E, 0x00, 0x00, 0x01, 0xFF, 0x80, 0x00,
+    0x03, 0xFF, 0xC0, 0x00, 0x07, 0x81, 0xE0, 0x00, 0x0F, 0x00, 0xF0, 0x00,
+    0x0E, 0x00, 0x70, 0x00, 0x1C, 0x00, 0x38, 0x00, 0x1C, 0x00, 0x38, 0x00,
+    0x38, 0x00, 0x1C, 0x00, 0x38, 0x7E, 0x1C, 0x00, 0x30, 0xFF, 0x0C, 0x00,
+    0x31, 0xFF, 0x8C, 0x00, 0x31, 0xC3, 0x8C, 0x00, 0x31, 0x81, 0x8C, 0x00,
+    0x31, 0x81, 0x8C, 0x00, 0x31, 0x81, 0x8C, 0x00, 0x31, 0x81, 0x8C, 0x00,
+    0x31, 0xC3, 0x8C, 0x00, 0x31, 0xFF, 0x8C, 0x00, 0x30, 0xFF, 0x0C, 0x00,
+    0x38, 0x7E, 0x1C, 0x00, 0x38, 0x00, 0x1C, 0x00, 0x1C, 0x00, 0x38, 0x00,
+    0x1C, 0x00, 0x38, 0x00, 0x0E, 0x00, 0x70, 0x00, 0x0F, 0x00, 0xF0, 0x00,
+    0x07, 0x81, 0xE0, 0x00, 0x03, 0xFF, 0xC0, 0x00, 0x01, 0xFF, 0x80, 0x00,
+    0x00, 0x7E, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+};
 
-// for handling alternative SPI pins (ESP32, RP2040) see example GxEPD2_Example.ino
+static const char kMessage[] = "Hello Wokwi";
 
-void setup()
-{
-  //display.init(115200); // default 10ms reset pulse, e.g. for bare panels with DESPI-C02
-  display.init(115200, true, 2, false); // USE THIS for Waveshare boards with "clever" reset circuit, 2ms reset pulse
-  helloWorld();
-  display.hibernate();
+static void epdSend(bool isData, uint8_t value) {
+  digitalWrite(EPD_DC, isData ? HIGH : LOW);
+  digitalWrite(EPD_CS, LOW);
+  SPI.transfer(value);
+  digitalWrite(EPD_CS, HIGH);
 }
 
-const char HelloWorld[] = "Hello World!";
+static void epdCmd(uint8_t command) { epdSend(false, command); }
+static void epdData(uint8_t data) { epdSend(true, data); }
 
-void helloWorld()
-{
-  display.setRotation(1);
-  display.setFont(&FreeMonoBold9pt7b);
-  display.setTextColor(GxEPD_BLACK);
-  int16_t tbx, tby; uint16_t tbw, tbh;
-  display.getTextBounds(HelloWorld, 0, 0, &tbx, &tby, &tbw, &tbh);
-  // center the bounding box by transposition of the origin:
-  uint16_t x = ((display.width() - tbw) / 2) - tbx;
-  uint16_t y = ((display.height() - tbh) / 2) - tby;
-  display.setFullWindow();
-  display.firstPage();
-  do
-  {
-    display.fillScreen(GxEPD_WHITE);
-    display.setCursor(x, y);
-    display.print(HelloWorld);
+static void epdWaitBusy() {
+  const uint32_t start = millis();
+  while (digitalRead(EPD_BUSY) == HIGH) {
+    if (millis() - start > 8000) {
+      Serial.println("epaper: busy timeout");
+      return;
+    }
+    delay(1);
   }
-  while (display.nextPage());
 }
 
-void loop() {};
+static void epdSetFullWindow() {
+  epdCmd(0x11);
+  epdData(0x03);
+  epdCmd(0x44);
+  epdData(0x00);
+  epdData((EPD_W / 8) - 1);
+  epdCmd(0x45);
+  epdData(0x00);
+  epdData(0x00);
+  epdData((EPD_H - 1) & 0xFF);
+  epdData((EPD_H - 1) >> 8);
+  epdCmd(0x4E);
+  epdData(0x00);
+  epdCmd(0x4F);
+  epdData(0x00);
+  epdData(0x00);
+}
+
+static void epdRefresh() {
+  // 0x0F is the update code this Wokwi model copies from RAM to the panel.
+  epdCmd(0x22);
+  epdData(0x0F);
+  epdCmd(0x20);
+  epdWaitBusy();
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(EPD_CS, OUTPUT);
+  pinMode(EPD_DC, OUTPUT);
+  pinMode(EPD_RST, OUTPUT);
+  pinMode(EPD_BUSY, INPUT);
+  digitalWrite(EPD_CS, HIGH);
+  digitalWrite(EPD_RST, HIGH);
+  SPI.begin(EPD_SCK, -1, EPD_MOSI, -1);
+
+  Serial.println("epaper: boot");
+
+  digitalWrite(EPD_RST, LOW);
+  delay(10);
+  digitalWrite(EPD_RST, HIGH);
+  delay(10);
+  epdWaitBusy();
+
+  epdCmd(0x12);
+  delay(10);
+  epdWaitBusy();
+
+  epdCmd(0x01);
+  epdData(0x27);
+  epdData(0x01);
+  epdData(0x00);
+
+  // Native controller is 128x296. Rotation 1 draws in the landscape
+  // orientation the Wokwi board shows (296 wide, 128 tall).
+  // Bit 1 is white on this panel, bit 0 is black.
+  GFXcanvas1 canvas(EPD_W, EPD_H);
+  canvas.setRotation(1);
+  canvas.fillScreen(1);
+  canvas.drawRect(4, 4, canvas.width() - 8, canvas.height() - 8, 0);
+  canvas.drawBitmap(18, (canvas.height() - 32) / 2, kIcon, 32, 32, 0);
+
+  canvas.setFont(&FreeMonoBold9pt7b);
+  canvas.setTextColor(0);
+  int16_t tbx, tby;
+  uint16_t tbw, tbh;
+  canvas.getTextBounds(kMessage, 0, 0, &tbx, &tby, &tbw, &tbh);
+  const int16_t textX = ((canvas.width() - tbw) / 2) - tbx;
+  const int16_t textY = ((canvas.height() + tbh) / 2) - tby;
+  canvas.setCursor(textX, textY);
+  canvas.print(kMessage);
+
+  epdSetFullWindow();
+  epdCmd(0x24);
+  const uint8_t *frame = canvas.getBuffer();
+  const size_t frameBytes = (size_t)EPD_W * EPD_H / 8;
+  for (size_t i = 0; i < frameBytes; i++) {
+    epdData(frame[i]);
+  }
+  epdRefresh();
+
+  Serial.println("epaper: frame ready");
+}
+
+void loop() {}
